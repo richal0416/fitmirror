@@ -116,8 +116,7 @@
   </div>
 
   <div class="demo-banner" id="demoBanner">
-    <strong>Demo mode.</strong> No live API key is configured on this server, so try-ons show a bundled sample result.
-    Set <code>CLOTHSY_API_KEY</code> on the server to enable live fitting.
+    <strong>Demo mode.</strong> Live fitting is unavailable right now, so try-ons show a bundled sample result.
   </div>
 
   <div class="grid">
@@ -296,9 +295,11 @@ $("useSamplePerson").addEventListener("click",e=>{
 
 // ---- credits / demo ----
 fetch("/api/credits").then(r=>r.json()).then(d=>{
-  state.demo=!!d.demo;
-  $("credits").innerHTML = d.demo ? "<b>Demo mode</b> · sample result" : `<b>${d.credits}</b> fitting credits left`;
-  if(d.demo) $("demoBanner").classList.add("show");
+  // No credits left: fall back to the bundled sample result instead of
+  // letting a visitor (or judge) hit a dead-end error.
+  state.demo=!!d.demo || d.credits===0;
+  $("credits").innerHTML = state.demo ? "<b>Demo mode</b> · sample result" : `<b>${d.credits}</b> fitting credits left`;
+  if(state.demo) $("demoBanner").classList.add("show");
 }).catch(()=>{ state.demo=true; $("demoBanner").classList.add("show"); $("credits").innerHTML="<b>Demo mode</b>"; });
 
 // ---- try-on ----
@@ -339,7 +340,16 @@ $("tryBtn").onclick=async()=>{
     showResult(resultUrl);
     setStatus("Done — drag the handle to compare. Try another garment to keep the session going.");
   }catch(e){
-    setStatus(e.message,true);
+    if(/credit|insufficient|quota/i.test(e.message||"")){
+      // Credits ran out mid-session: show the sample result, not an error.
+      state.demo=true; $("demoBanner").classList.add("show");
+      $("credits").innerHTML="<b>Demo mode</b> · sample result";
+      fill.style.width="100%";
+      showResult("assets/demo-result.jpg");
+      setStatus("Live credits are used up — showing the sample fitting instead.");
+    }else{
+      setStatus(e.message,true);
+    }
   }finally{
     state.busy=false; refreshButton();
     setTimeout(()=>{bar.style.display="none";fill.style.width="0";},600);

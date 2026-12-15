@@ -1,0 +1,1 @@
+{"description":"FitMirror — a virtual fitting room powered by the Clothsy AI try-on API. HackTheFashion Global'26 entry.","engines":{"node":">=18"},"name":"fitmirror","private":true,"scripts":{"start":"node server.js"},"type":"module","version":"1.0.0"}

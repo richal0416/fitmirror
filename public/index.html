@@ -249,7 +249,17 @@ function readImage(file){
     if(!/^image\/(jpeg|png)$/.test(file.type)) return reject(new Error("Please use a JPEG or PNG image."));
     if(file.size>4*1024*1024) return reject(new Error("That image is over 4MB. Please choose a smaller one."));
     const r=new FileReader();
-    r.onload=()=>{ const img=new Image(); img.onload=()=>resolve({dataUrl:r.result,w:img.naturalWidth,h:img.naturalHeight}); img.src=r.result; };
+    r.onload=()=>{ const img=new Image(); img.onload=()=>{
+      // Downscale before sending: serverless hosts cap request bodies
+      // (~4.5MB on Vercel) and two raw phone photos would exceed that.
+      // 1600px JPEG keeps plenty of detail for the try-on model.
+      const MAX=1600, scale=Math.min(1, MAX/Math.max(img.naturalWidth,img.naturalHeight));
+      if(scale===1 && file.size<900*1024) return resolve({dataUrl:r.result,w:img.naturalWidth,h:img.naturalHeight});
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.naturalWidth*scale); c.height=Math.round(img.naturalHeight*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      resolve({dataUrl:c.toDataURL("image/jpeg",0.87),w:img.naturalWidth,h:img.naturalHeight});
+    }; img.onerror=()=>reject(new Error("Could not read that file.")); img.src=r.result; };
     r.onerror=()=>reject(new Error("Could not read that file."));
     r.readAsDataURL(file);
   });

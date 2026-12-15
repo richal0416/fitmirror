@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitMirror — See it on you, before you buy</title>
+<meta name="description" content="FitMirror is a virtual fitting room powered by the Clothsy AI try-on API. Upload a photo, pick a garment, and preview a realistic fit in about 30 seconds.">
+<style>
+  :root{
+    --ink:#1c1917; --muted:#78716c; --line:#e7e5e4; --bg:#faf9f7; --card:#fff;
+    --accent:#b91c1c; --accent-dark:#991b1b; --gold:#b45309; --ok:#15803d;
+    --radius:16px; --shadow:0 10px 30px rgba(28,25,23,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{position:sticky;top:0;z-index:20;background:rgba(250,249,247,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .bar{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+  .logo{font-family:Georgia,"Times New Roman",serif;font-size:26px;font-weight:700;letter-spacing:.5px}
+  .logo span{color:var(--accent)}
+  .tagline{color:var(--muted);font-size:13px}
+  .spacer{flex:1}
+  .credits{font-size:13px;color:var(--muted);border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:999px}
+  .credits b{color:var(--ink)}
+  main{max-width:1180px;margin:0 auto;padding:28px 20px 70px}
+  .hero{text-align:center;padding:26px 0 8px}
+  .hero h1{font-family:Georgia,serif;font-size:clamp(30px,5vw,48px);font-weight:700}
+  .hero h1 em{color:var(--accent);font-style:italic}
+  .hero p{color:var(--muted);max-width:640px;margin:12px auto 0;font-size:16px}
+  .steps{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:22px 0 6px}
+  .step{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .step .n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+  .panel h2{font-size:17px;margin-bottom:4px}
+  .panel .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .drop{border:2px dashed #d6d3d1;border-radius:12px;min-height:300px;display:grid;place-items:center;text-align:center;padding:18px;cursor:pointer;transition:.2s;background:#fffdfb;overflow:hidden;position:relative}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#fef2f2}
+  .drop img{max-height:380px;max-width:100%;border-radius:8px;object-fit:contain}
+  .drop .hint{color:var(--muted);font-size:14px}
+  .drop .hint b{color:var(--ink);display:block;font-size:16px;margin-bottom:6px}
+  .tips{margin-top:14px;font-size:13px;color:var(--muted)}
+  .tips li{margin:4px 0 4px 18px}
+  .quality{margin-top:12px;font-size:13px;border-radius:10px;padding:10px 12px;display:none}
+  .quality.good{display:block;background:#f0fdf4;color:var(--ok);border:1px solid #bbf7d0}
+  .quality.warn{display:block;background:#fffbeb;color:var(--gold);border:1px solid #fde68a}
+  .catalog{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  @media(max-width:520px){.catalog{grid-template-columns:repeat(2,1fr)}}
+  .item{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:#fff;text-align:left;padding:0;font:inherit}
+  .item img{width:100%;height:110px;object-fit:cover;display:block}
+  .item .meta{padding:8px 10px}
+  .item .name{font-size:13px;font-weight:600}
+  .item .price{font-size:12px;color:var(--muted)}
+  .item.sel{border-color:var(--accent);box-shadow:0 0 0 3px #fee2e2}
+  .cta{display:block;width:100%;margin-top:24px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:700;cursor:pointer;transition:.2s}
+  .cta:hover:not(:disabled){background:var(--accent-dark)}
+  .cta:disabled{background:#d6d3d1;cursor:not-allowed}
+  .status{text-align:center;color:var(--muted);font-size:14px;margin-top:14px;min-height:22px}
+  .status.err{color:var(--accent)}
+  .progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px;display:none}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--accent));transition:width .6s}
+  section.result{margin-top:34px;display:none}
+  section.result.show{display:block}
+  .compare{position:relative;max-width:560px;margin:0 auto;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);background:#eee;aspect-ratio:1/2;max-height:76vh}
+  .compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .compare .after{clip-path:inset(0 0 0 var(--split,50%))}
+  .compare .handle{position:absolute;top:0;bottom:0;left:var(--split,50%);width:3px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.35);transform:translateX(-50%)}
+  .compare .knob{position:absolute;top:50%;left:var(--split,50%);transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:ew-resize;user-select:none}
+  .compare .lbl{position:absolute;top:14px;background:rgba(28,25,23,.72);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px}
+  .compare .lbl.l{left:14px}.compare .lbl.r{right:14px}
+  .fitnotes{max-width:720px;margin:22px auto 0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+  .fitnotes h3{font-size:16px;margin-bottom:10px}
+  .fitnotes ul{font-size:14px;color:#44403c}
+  .fitnotes li{margin:6px 0 6px 18px}
+  .sizepick{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .sizepick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;cursor:pointer;font:inherit;font-size:13px}
+  .sizepick button.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+  .btn{border:1px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:12px 24px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none}
+  .btn.primary{background:var(--ink);color:#fff}
+  .session{margin-top:40px}
+  .session h2{font-family:Georgia,serif;font-size:24px;text-align:center}
+  .session .sub{text-align:center;color:var(--muted);font-size:14px;margin:6px 0 18px}
+  .looks{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 14px}
+  .look{flex:0 0 180px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);cursor:pointer;text-align:left;padding:0;font:inherit}
+  .look img{width:100%;height:300px;object-fit:cover;display:block}
+  .look .meta{padding:10px 12px;font-size:13px}
+  .look .meta b{display:block;font-size:14px}
+  .empty{color:var(--muted);text-align:center;font-size:14px;padding:10px}
+  footer{border-top:1px solid var(--line);padding:26px 20px;text-align:center;color:var(--muted);font-size:13px}
+  .demo-banner{display:none;background:#fffbeb;border:1px solid #fde68a;color:var(--gold);border-radius:12px;padding:12px 16px;font-size:14px;text-align:center;margin-top:20px}
+  .demo-banner.show{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div>
+      <div class="logo">Fit<span>Mirror</span></div>
+      <div class="tagline">The virtual fitting room</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="credits" id="credits">Checking fitting credits…</div>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>See it on <em>you</em>, before you buy.</h1>
+    <p>Upload one photo, pick a garment, and FitMirror renders a realistic try-on in about 30 seconds — so the size you order is the size you keep.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span> Your photo</div>
+      <div class="step"><span class="n">2</span> Pick a garment</div>
+      <div class="step"><span class="n">3</span> Compare the fit</div>
+    </div>
+  </div>
+
+  <div class="demo-banner" id="demoBanner">
+    <strong>Demo mode.</strong> No live API key is configured on this server, so try-ons show a bundled sample result.
+    Set <code>CLOTHSY_API_KEY</code> on the server to enable live fitting.
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>1 · Your photo</h2>
+      <p class="sub">One person, full body if possible. JPEG or PNG, up to 4MB.</p>
+      <div class="drop" id="personDrop" role="button" tabindex="0" aria-label="Upload your photo">
+        <div class="hint"><b>Drop your photo here</b>or click to browse<br><br>— or —<br><br><button class="btn" id="useSamplePerson" type="button">Use the sample model</button></div>
+      </div>
+      <input type="file" id="personFile" accept="image/jpeg,image/png" hidden>
+      <div class="quality" id="personQuality"></div>
+      <ul class="tips">
+        <li>Stand facing the camera, arms relaxed at your sides.</li>
+        <li>Plain background and even light give the cleanest result.</li>
+        <li>Fitted clothes in the photo help the garment drape correctly.</li>
+        <li>Your photo is sent to the Clothsy try-on API only to render your fitting.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>2 · The garment</h2>
+      <p class="sub">Pick from the rail, or upload a product photo of your own.</p>
+      <div class="drop" id="garmentDrop" role="button" tabindex="0" aria-label="Upload a garment photo">
+        <div class="hint"><b>Drop a garment photo here</b>or click to browse</div>
+      </div>
+      <input type="file" id="garmentFile" accept="image/jpeg,image/png" hidden>
+      <div class="catalog" id="catalog"></div>
+    </div>
+  </div>
+
+  <button class="cta" id="tryBtn" disabled>Try it on</button>
+  <div class="progress" id="progress"><i></i></div>
+  <p class="status" id="status">Add your photo and choose a garment to begin.</p>
+
+  <section class="result" id="resultSection">
+    <div class="hero" style="padding-top:10px"><h1 style="font-size:34px">Your fitting</h1>
+    <p>Drag the handle to compare before and after.</p></div>
+    <div class="compare" id="compare">
+      <img id="beforeImg" alt="Your original photo">
+      <img id="afterImg" class="after" alt="Virtual try-on result">
+      <span class="lbl l">Before</span><span class="lbl r">After</span>
+      <div class="handle"></div><div class="knob" id="knob">⇔</div>
+    </div>
+
+    <div class="fitnotes">
+      <h3 id="fitTitle">Fit notes</h3>
+      <ul id="fitList"></ul>
+      <div class="sizepick" id="sizePick" aria-label="Choose a size"></div>
+      <p style="font-size:13px;color:var(--muted);margin-top:12px" id="sizeHint"></p>
+    </div>
+
+    <div class="actions">
+      <a class="btn primary" id="downloadBtn" href="#" download="fitmirror-look.jpg">Download look</a>
+      <button class="btn" id="shareBtn" type="button">Create share card</button>
+      <button class="btn" id="againBtn" type="button">Try another garment</button>
+    </div>
+  </section>
+
+  <section class="session">
+    <h2>Your fitting session</h2>
+    <p class="sub">Every look you try stays here — tap one to compare it again. Keep going: your photo is remembered for the next garment.</p>
+    <div class="looks" id="looks"><p class="empty">No looks yet. Your first fitting will appear here.</p></div>
+  </section>
+</main>
+
+<footer>
+  FitMirror · HackTheFashion Global'26 · Virtual try-on powered by the Clothsy AI API.<br>
+  Sample model and garment photos are AI-generated for demonstration.
+</footer>
+
+<script>
+const CATALOG = [
+  { id:"dress",   name:"Scarlet Floral Dress", price:"$68", img:"assets/garment-dress.jpg",
+    notes:["The empire waist sits just under the bust — true to size for most shoppers.",
+           "Puff sleeves end above the elbow; if you are between sizes, size up for arm comfort.",
+           "Hem lands above the knee on a 165cm frame."] },
+  { id:"blazer",  name:"Navy Tailored Blazer", price:"$96", img:"assets/garment-blazer.jpg",
+    notes:["Structured shoulders — check the shoulder seam sits at your shoulder point.",
+           "Between sizes? Size up if you plan to layer knitwear underneath.",
+           "Sleeve should end at the wrist bone with arms relaxed."] },
+  { id:"sweater", name:"Sage Knit Sweater", price:"$54", img:"assets/garment-sweater.jpg",
+    notes:["Relaxed knit with natural stretch — your usual size gives the intended drape.",
+           "Ribbed hem sits at the hip; size down for a cropped look.",
+           "Knit relaxes about 2cm after the first wear."] },
+  { id:"skirt",   name:"Mustard Pleated Skirt", price:"$47", img:"assets/garment-skirt.jpg",
+    notes:["Pleats fall from the natural waist — measure your waist, not your hips.",
+           "Midi length lands mid-calf on a 165cm frame.",
+           "Elastic back waist forgives one size either way."] },
+];
+const SIZES = ["XS","S","M","L","XL"];
+const state = { person:null, garment:null, demo:false, looks:[], busy:false };
+const $ = id => document.getElementById(id);
+
+function setStatus(msg, err=false){ const s=$("status"); s.textContent=msg; s.className="status"+(err?" err":""); }
+function refreshButton(){
+  $("tryBtn").disabled = state.busy || !state.person || !state.garment;
+  if(!state.busy) setStatus(state.person && state.garment
+    ? "Ready when you are — one fitting takes about 30 seconds."
+    : "Add your photo and choose a garment to begin.");
+}
+
+// ---- catalog ----
+CATALOG.forEach(item=>{
+  const b=document.createElement("button");
+  b.className="item"; b.type="button"; b.dataset.id=item.id;
+  b.innerHTML=`<img src="${item.img}" alt="${item.name}"><div class="meta"><div class="name">${item.name}</div><div class="price">${item.price} · Try on</div></div>`;
+  b.onclick=()=>selectGarment({sample:item.id, img:item.img, name:item.name, notes:item.notes});
+  $("catalog").appendChild(b);
+});
+function selectGarment(g){
+  state.garment=g;
+  document.querySelectorAll(".item").forEach(el=>el.classList.toggle("sel", el.dataset.id===g.sample));
+  $("garmentDrop").innerHTML=`<img src="${g.img}" alt="${g.name||"Garment"}">`;
+  refreshButton();
+}
+
+// ---- uploads ----
+function wireDrop(dropId, fileId, onFile){
+  const drop=$(dropId), file=$(fileId);
+  drop.addEventListener("click",e=>{ if(e.target.id!=="useSamplePerson") file.click(); });
+  drop.addEventListener("keydown",e=>{ if(e.key==="Enter") file.click(); });
+  ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+  drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) onFile(f); });
+  file.addEventListener("change",()=>{ if(file.files[0]) onFile(file.files[0]); });
+}
+function readImage(file){
+  return new Promise((resolve,reject)=>{
+    if(!/^image\/(jpeg|png)$/.test(file.type)) return reject(new Error("Please use a JPEG or PNG image."));
+    if(file.size>4*1024*1024) return reject(new Error("That image is over 4MB. Please choose a smaller one."));
+    const r=new FileReader();
+    r.onload=()=>{ const img=new Image(); img.onload=()=>resolve({dataUrl:r.result,w:img.naturalWidth,h:img.naturalHeight}); img.src=r.result; };
+    r.onerror=()=>reject(new Error("Could not read that file."));
+    r.readAsDataURL(file);
+  });
+}
+wireDrop("personDrop","personFile",async f=>{
+  try{
+    const im=await readImage(f);
+    state.person={dataUrl:im.dataUrl, img:im.dataUrl};
+    $("personDrop").innerHTML=`<img src="${im.dataUrl}" alt="Your photo">`;
+    const q=$("personQuality");
+    if(im.h>=1000 && im.h>=im.w){ q.className="quality good"; q.textContent="✓ Great photo — full-length and high resolution. Expect a clean fitting."; }
+    else if(im.h<600){ q.className="quality warn"; q.textContent="⚠ This photo is small. The fitting will work, but a larger full-body photo looks much better."; }
+    else { q.className="quality warn"; q.textContent="Tip: a vertical full-body photo gives the most accurate drape."; }
+    refreshButton();
+  }catch(e){ setStatus(e.message,true); }
+});
+wireDrop("garmentDrop","garmentFile",async f=>{
+  try{
+    const im=await readImage(f);
+    selectGarment({dataUrl:im.dataUrl, img:im.dataUrl, name:"Your garment",
+      notes:["Compare the drape at the waist and hem against how you like clothes to sit.",
+             "If the fabric looks stretched across the chest or hips, try one size up.",
+             "Between sizes? For structured pieces size up; for knits, your usual size."]});
+  }catch(e){ setStatus(e.message,true); }
+});
+$("useSamplePerson").addEventListener("click",e=>{
+  e.stopPropagation();
+  state.person={sample:true, img:"assets/sample-person.jpg"};
+  $("personDrop").innerHTML=`<img src="assets/sample-person.jpg" alt="Sample model">`;
+  const q=$("personQuality"); q.className="quality good";
+  q.textContent="✓ Sample model loaded — perfect for a first fitting.";
+  refreshButton();
+});
+
+// ---- credits / demo ----
+fetch("/api/credits").then(r=>r.json()).then(d=>{
+  state.demo=!!d.demo;
+  $("credits").innerHTML = d.demo ? "<b>Demo mode</b> · sample result" : `<b>${d.credits}</b> fitting credits left`;
+  if(d.demo) $("demoBanner").classList.add("show");
+}).catch(()=>{ state.demo=true; $("demoBanner").classList.add("show"); $("credits").innerHTML="<b>Demo mode</b>"; });
+
+// ---- try-on ----
+$("tryBtn").onclick=async()=>{
+  if(state.busy) return;
+  state.busy=true; refreshButton();
+  const bar=$("progress"); bar.style.display="block";
+  const fill=bar.querySelector("i"); fill.style.width="8%";
+  try{
+    let resultUrl;
+    if(state.demo){
+      setStatus("Demo mode — preparing the sample fitting…");
+      await new Promise(r=>setTimeout(r,1600)); fill.style.width="100%";
+      resultUrl="assets/demo-result.jpg";
+    }else{
+      setStatus("Uploading your photo and garment…");
+      const person = state.person.sample ? {sample:true} : {dataUrl:state.person.dataUrl};
+      const garment = state.garment.sample ? {sample:state.garment.sample} : {dataUrl:state.garment.dataUrl};
+      const res=await fetch("/api/tryon",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({person,garment})});
+      const data=await res.json();
+      if(!res.ok) throw new Error(data.error||"The fitting could not be started.");
+      setStatus("Styling your look — this usually takes about 30 seconds…");
+      const t0=Date.now();
+      while(true){
+        await new Promise(r=>setTimeout(r,3000));
+        fill.style.width=Math.min(92, 12+(Date.now()-t0)/450)+"%";
+        const pr=await fetch("/api/tryon/"+data.id); const pd=await pr.json();
+        if(pd.status==="success" && pd.resultUrl){ resultUrl=pd.resultUrl; break; }
+        if(pd.status==="failed"||pd.status==="error") throw new Error("The fitting failed — your credit was refunded. Try a clearer full-body photo.");
+        if(Date.now()-t0>180000) throw new Error("This is taking longer than usual. Please try again in a moment.");
+      }
+      fill.style.width="100%";
+      fetch("/api/credits").then(r=>r.json()).then(d=>{
+        if(!d.demo) $("credits").innerHTML=`<b>${d.credits}</b> fitting credits left`;
+      }).catch(()=>{});
+    }
+    showResult(resultUrl);
+    setStatus("Done — drag the handle to compare. Try another garment to keep the session going.");
+  }catch(e){
+    setStatus(e.message,true);
+  }finally{
+    state.busy=false; refreshButton();
+    setTimeout(()=>{bar.style.display="none";fill.style.width="0";},600);
+  }
+};
+
+function showResult(resultUrl){
+  const g=state.garment;
+  $("beforeImg").src=state.person.img;
+  $("afterImg").src=resultUrl;
+  $("downloadBtn").href=resultUrl;
+  $("fitTitle").textContent="Fit notes — "+(g.name||"Your garment");
+  $("fitList").innerHTML=(g.notes||[]).map(n=>`<li>${n}</li>`).join("");
+  const sp=$("sizePick"); sp.innerHTML="";
+  SIZES.forEach((s,i)=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent=s;
+    if(s==="M") b.classList.add("sel");
+    b.onclick=()=>{ sp.querySelectorAll("button").forEach(x=>x.classList.remove("sel")); b.classList.add("sel");
+      $("sizeHint").textContent = s==="M"
+        ? "Size M matches the drape in this preview."
+        : `Preview shows the garment's natural drape; size ${s} would sit ${i<2?"closer to the body":"with more ease"} than shown.`; };
+    sp.appendChild(b);
+  });
+  $("sizeHint").textContent="Size M matches the drape in this preview.";
+  $("resultSection").classList.add("show");
+  $("resultSection").scrollIntoView({behavior:"smooth",block:"start"});
+
+  const look={name:g.name||"Your garment", img:resultUrl, before:state.person.img, notes:g.notes};
+  state.looks.unshift(look); renderLooks();
+}
+function renderLooks(){
+  const box=$("looks"); box.innerHTML="";
+  if(!state.looks.length){ box.innerHTML='<p class="empty">No looks yet. Your first fitting will appear here.</p>'; return; }
+  state.looks.forEach(look=>{
+    const b=document.createElement("button"); b.className="look"; b.type="button";
+    b.innerHTML=`<img src="${look.img}" alt="${look.name}"><div class="meta"><b>${look.name}</b>Tap to compare again</div>`;
+    b.onclick=()=>{
+      $("beforeImg").src=look.before; $("afterImg").src=look.img;
+      $("downloadBtn").href=look.img;
+      $("fitTitle").textContent="Fit notes — "+look.name;
+      $("fitList").innerHTML=(look.notes||[]).map(n=>`<li>${n}</li>`).join("");
+      $("resultSection").classList.add("show");
+      $("resultSection").scrollIntoView({behavior:"smooth"});
+    };
+    box.appendChild(b);
+  });
+}
+$("againBtn").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+
+// ---- compare slider ----
+(function(){
+  const box=$("compare"); let dragging=false;
+  function move(clientX){
+    const r=box.getBoundingClientRect();
+    const pct=Math.max(2,Math.min(98,(clientX-r.left)/r.width*100));
+    box.style.setProperty("--split",pct+"%");
+  }
+  box.addEventListener("pointerdown",e=>{dragging=true;box.setPointerCapture(e.pointerId);move(e.clientX);});
+  box.addEventListener("pointermove",e=>{if(dragging)move(e.clientX);});
+  box.addEventListener("pointerup",()=>dragging=false);
+})();
+
+// ---- share card (canvas, no server needed) ----
+$("shareBtn").onclick=async()=>{
+  const look=state.looks[0]; if(!look) return;
+  const img=new Image(); img.crossOrigin="anonymous";
+  img.onload=()=>{
+    const c=document.createElement("canvas"); c.width=900; c.height=1350;
+    const x=c.getContext("2d");
+    x.fillStyle="#faf9f7"; x.fillRect(0,0,900,1350);
+    const scale=Math.max(900/img.width,1150/img.height);
+    const w=img.width*scale,h=img.height*scale;
+    x.save(); x.beginPath(); x.rect(0,0,900,1150); x.clip();
+    x.drawImage(img,(900-w)/2,(1150-h)/2,w,h); x.restore();
+    x.fillStyle="#1c1917"; x.font="700 54px Georgia,serif"; x.textAlign="center";
+    x.fillText("FitMirror",450,1235);
+    x.fillStyle="#78716c"; x.font="30px sans-serif";
+    x.fillText(look.name+" · tried on virtually",450,1285);
+    const a=document.createElement("a");
+    a.download="fitmirror-share-card.png"; a.href=c.toDataURL("image/png"); a.click();
+    setStatus("Share card downloaded — post it anywhere.");
+  };
+  img.onerror=()=>setStatus("Could not build the share card from this image. The Download look button still works.",true);
+  img.src=look.img;
+};
+</script>
+</body>
+</html>

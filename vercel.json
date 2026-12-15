@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/credits.js":{"maxDuration":30},"api/tryon.js":{"includeFiles":"public/assets/**","maxDuration":60},"api/tryon/[id].js":{"maxDuration":30}}}
